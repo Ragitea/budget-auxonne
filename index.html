@@ -1,0 +1,80 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dépenses Toulon – Auxonne</title>
+<meta name="claude:search" content="Formulaire de suivi des dépenses d’un voyage Toulon – Auxonne. On saisit un montant et une catégorie, on voit le reste du budget et on exporte la liste en CSV.">
+<style>
+:root{--bg:#f5f7fa;--card:#fff;--ink:#1b2a41;--mut:#5d6b80;--line:#dce3ec;--btn:#1b2a41;--on:#fff;--bad:#b3261e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#10151f;--card:#1a2231;--ink:#e8eef7;--mut:#9fadc2;--line:#2d384b;--btn:#9ab8e0;--on:#10151f;--bad:#ff8a80;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#10151f;--card:#1a2231;--ink:#e8eef7;--mut:#9fadc2;--line:#2d384b;--btn:#9ab8e0;--on:#10151f;--bad:#ff8a80;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:16px}h1{font-size:1.3rem;margin:4px 0}h2{font-size:1rem}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+label{display:block;font-size:.85rem;color:var(--mut);margin-top:10px}
+input,select,button{width:100%;font:inherit;padding:11px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+button{background:var(--btn);color:var(--on);border:0;margin-top:14px;font-weight:600}
+.row{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);align-items:center}
+.row span:first-child{flex:1}summary{cursor:pointer;font-weight:600}.row button{width:auto;margin:0;padding:6px 10px;background:none;color:var(--mut);border:1px solid var(--line)}
+.bad{color:var(--bad)}#reste{font-size:2rem;font-weight:700}small{color:var(--mut)}
+</style></head><body><main>
+<h1>Toulon – Auxonne</h1>
+<section><small id="env">Reste sur 1 500 €</small><div id="reste">…</div><small id="etat">Chargement…</small></section>
+<section><form id="f">
+<label for="m">Montant (€)</label><input id="m" inputmode="decimal" required placeholder="0,00">
+<label for="c">Catégorie</label><select id="c"></select>
+<label for="t">Description</label><input id="t" maxlength="80" placeholder="Ex. : plein à la station">
+<label for="d">Date</label><input id="d" type="date" required>
+<label for="p">Payé par</label><select id="p"><option>Moi</option><option>L’autre voyageur</option><option>Compte commun</option></select>
+<label for="y">Moyen</label><select id="y"><option>Carte</option><option>Espèces</option><option>Autre</option></select>
+<button id="ok" disabled>Enregistrer la dépense</button></form></section>
+<section><h2>Par catégorie</h2><div id="cats"></div></section>
+<section><details><summary>Modifier les budgets</summary><form id="g"><div id="champs"></div><small>La réserve est calculée automatiquement.</small><button id="sb" disabled>Enregistrer les budgets</button></form></details></section>
+<section><h2>Dernières dépenses</h2><div id="list"></div><button id="x" hidden>Télécharger pour Excel (CSV)</button></section>
+</main><script>
+const B={"Carburant aller-retour":148.88,"Péages":110,"Carburant sur place":39.88,"Repas sur la route":60,"Courses et participation":200,"Restaurants":320,"Sorties et visites":250,"Cadeaux et shopping":150,"Réserve et imprévus":221.24};
+const $=i=>document.getElementById(i),eur=v=>v.toLocaleString('fr-FR',{style:'currency',currency:'EUR'});
+let items=[],db=null,dl=null,edit=null,total=1500;
+const R="Réserve et imprévus";
+function reserve(){B[R]=Math.round((total-Object.keys(B).filter(k=>k!==R).reduce((s,k)=>s+B[k],0))*100)/100}
+const champs={};
+for(const k of ['Enveloppe totale',...Object.keys(B).filter(k=>k!==R)]){const l=document.createElement('label'),i=document.createElement('input');i.inputMode='decimal';i.required=true;l.append(k,i);$('champs').append(l);champs[k]=i}
+function fill(){for(const k in champs)champs[k].value=String(k in B?B[k]:total).replace('.',',')}
+function apply(x){if(!x)return;total=+x.total||0;for(const k in B)if(k!==R&&x.b&&k in x.b)B[k]=+x.b[k]||0;reserve();fill();draw()}
+fill();
+const num=s=>Number(String(s).replace(/\s/g,'').replace(',','.'));
+for(const n in B)$('c').add(new Option(n));
+const n=new Date();$('d').value=new Date(n-n.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+function el(txt,cls){const e=document.createElement('span');e.textContent=txt;if(cls)e.className=cls;return e}
+function line(box,a,b,extra){const r=document.createElement('div');r.className='row';r.append(a,b);if(extra)r.append(extra);box.append(r)}
+function draw(){
+ const tot=items.reduce((s,i)=>s+(+i.m||0),0),r=total-tot;$('env').textContent='Reste sur '+eur(total);$('reste').textContent=eur(r);$('reste').className=r<0?'bad':'';
+ $('cats').textContent='';for(const c in B){const v=B[c]-items.filter(i=>i.c===c).reduce((s,i)=>s+(+i.m||0),0);line($('cats'),el(c),el(eur(v),v<0?'bad':''))}
+ $('list').textContent='';if(!items.length)$('list').append(el('Aucune dépense pour le moment.'));
+ [...items].sort((a,b)=>String(b.d).localeCompare(String(a.d))).forEach(i=>{const g=document.createElement('button');g.textContent='Modifier';
+  g.onclick=()=>{edit=i.id;for(const k of ['c','t','d','p','y'])$(k).value=i[k];$('m').value=String(i.m).replace('.',',');$('ok').textContent='Enregistrer la modification';$('m').focus()};
+  const b=document.createElement('button');b.textContent='Supprimer';
+  b.onclick=async()=>{if(b.textContent!=='Confirmer'){b.textContent='Confirmer';return}try{if(db)await db.doc('depenses/'+i.id).delete();else{items=items.filter(x=>x.id!==i.id);keep();draw()}}catch(e){$('etat').textContent='Suppression impossible.'}};
+  line($('list'),el(`${String(i.d).split('-').reverse().join('/')} · ${i.t||i.c} (${i.p})`),el(eur(+i.m||0)),g);$('list').lastChild.append(b)});
+ $('x').hidden=!dl||!items.length}
+function keep(){try{localStorage.setItem('dep',JSON.stringify(items))}catch(e){}}
+$('f').onsubmit=async e=>{e.preventDefault();const m=parseFloat($('m').value.replace(/\s/g,'').replace(',','.'));
+ if(!(m>0)){$('etat').textContent='Saisissez un montant valide.';return}
+ const i={m,c:$('c').value,t:$('t').value,d:$('d').value,p:$('p').value,y:$('y').value},id=edit||Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+ $('ok').disabled=true;
+ try{if(db)await db.doc('depenses/'+id).set(i);else{items=items.filter(x=>x.id!==id);items.push({id,...i});keep();draw()}edit=null;$('ok').textContent='Enregistrer la dépense';$('m').value=$('t').value='';$('etat').textContent='Dépense enregistrée.'}
+ catch(e){$('etat').textContent='Enregistrement impossible, réessayez.'}$('ok').disabled=false};
+$('g').onsubmit=async e=>{e.preventDefault();const b={};let tot=0,ok=true;
+ for(const k in champs){const v=num(champs[k].value);if(!(v>=0))ok=false;if(k in B)b[k]=v;else tot=v}
+ if(!ok){$('etat').textContent='Un montant n’est pas valide.';return}
+ const x={total:tot,b};try{if(db)await db.doc('config/budgets').set(x);else try{localStorage.setItem('bud',JSON.stringify(x))}catch(e){}apply(x);$('etat').textContent='Budgets enregistrés.'}catch(e){$('etat').textContent='Enregistrement impossible.'}};
+$('x').onclick=async()=>{const q=v=>{let s=String(v??'');if(/^[=+\-@]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
+ const csv='\ufeffDate;Catégorie;Description;Montant;Payé par;Moyen\n'+items.map(i=>[q(i.d),q(i.c),q(i.t),String(i.m).replace('.',','),q(i.p),q(i.y)].join(';')).join('\n');
+ try{await dl.save('depenses-auxonne.csv',new Blob([csv],{type:'text/csv'}))}catch(e){$('etat').textContent='Téléchargement annulé ou impossible.'}};
+const local={save:async(n,b)=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;document.body.append(a);a.click();a.remove()}};
+(async()=>{
+ if(!window.claude)dl=local;
+ try{db=await window.claude.use('db');dl=await window.claude.use('downloads')}catch(e){}
+ if(db)db.doc('config/budgets').onSnapshot(s=>{if(s.exists)apply(s.data());$('sb').disabled=false},()=>{});
+ if(db)db.collection('depenses').onSnapshot(s=>{items=s.docs.map(x=>({id:x.id,...x.data()}));draw();$('ok').disabled=false;$('etat').textContent='Dépenses synchronisées.'},()=>{$('etat').textContent='Lecture impossible.'});
+ else{try{items=JSON.parse(localStorage.getItem('dep'))||[]}catch(e){}draw();try{apply(JSON.parse(localStorage.getItem('bud')))}catch(e){}$('sb').disabled=$('ok').disabled=false;$('etat').textContent='Enregistré sur cet appareil seulement.'}
+})();
+</script></body></html>
